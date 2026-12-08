@@ -1,6 +1,29 @@
-# Anonymous supplementary code
+# BINC: Bidirectional Normality Coverage with Visual Priors for Training-Free Few-Shot Industrial Anomaly Detection
 
-This package provides a dataset reader and evaluation utilities for industrial anomaly detection. It accepts precomputed predictions. The model and inference implementation are withheld from this package.
+## 📖 Overview
+
+We propose **BiNC**, a training-free and vision-only framework for few-shot industrial anomaly detection (FSAD). Unlike conventional one-way query-centered matching, BiNC assesses normality through asymmetric bidirectional coverage, jointly considering query explainability and support completeness. It requires only a few normal reference images, without additional anomaly-specific training or textual prompts.
+
+
+## 📢 News
+
+- 2026-12-08: The source code is available.
+
+
+## 🔑 Method
+
+<p align="center">
+    <img src="./images/arch.png" alt="vis" style="width:100%"/>
+</p>
+
+BiNC extracts hierarchical visual priors from a frozen DINOv2 encoder and integrates complementary anomaly evidence through three key designs:
+
+- **Bidirectional Normality Coverage:** Forward coverage seeks plausible normal explanations for observed query content, while backward coverage examines whether expected normal structures are preserved.
+- **Contextual Coverage Refinement (CCR):** Exploits visual relationships within the query to distinguish localized coverage failures from shared matching difficulties.
+- **Hierarchical Evidence Reasoning:** Integrates multi-level anomaly cues through asymmetric aggregation while preserving cross-level support consistency in backward coverage.
+
+
+
 
 ## Installation
 
@@ -10,21 +33,28 @@ pip install -r requirements.txt
 
 ## Evaluation
 
-Use one image score per test image and a pixel-level anomaly map aligned with each binary ground-truth mask. Larger values indicate stronger anomaly evidence. Image labels are binary, with 1 denoting an anomaly. For pixel evaluation, include normal test images with all-zero masks. Remove anomalous images with missing or empty annotations from the pixel inputs.
+Use MVTec AD or VisA reorganized with the official one-class split into the MVTec directory layout. Pass the directory containing the object categories. Each category should contain `train/good`, `test` and `ground_truth`.
 
-```python
-from binc.metrics import compute_aupro, compute_image_ap, compute_image_auroc, compute_pixel_auroc
-
-image_auroc = compute_image_auroc(image_scores, image_labels)
-image_ap = compute_image_ap(image_scores, image_labels)
-pixel_auroc = compute_pixel_auroc(anomaly_maps, gt_masks)
-pixel_aupro = compute_aupro(anomaly_maps, gt_masks)
+```bash
+python train.py --dataset-root /path/to/MVTec --output-root results/mvtec
+python train.py --dataset-root /path/to/VisA --output-root results/visa
 ```
 
-The metrics return fractions in [0, 1]. P-AUPRO integrates the region-overlap curve up to an FPR of 0.30 and normalizes by 0.30. Compute metrics separately for each category and support draw before aggregating results.
+For a single 1-shot run on selected categories:
 
-`binc.dataset.load_mvtec_samples` reads sample paths from the MVTec AD directory layout and from VisA organized with the one-class split in the same layout. Set the dataset root from your environment.
+```bash
+python train.py --dataset-root /path/to/MVTec --category cable transistor \
+    --shots 1 --seed 12 --output-root results/mvtec_seed12
+```
 
-## License
+The entry point uses frozen DINOv2 ViT-B/14-Reg, layers −9, −5 and −1, and direct 518 × 518 resizing. It evaluates 1, 2 and 4 shots with support seeds 12–16 by default. Each seed draws only normal training images and scores test queries independently.
 
-This project is released under the [Apache 2.0 License](https://www.apache.org/licenses/LICENSE-2.0).
+Forward coverage searches the complete support grid and adds the support compatibility penalty. It minimizes over support images at each encoder depth, then takes the maximum over depths. Backward coverage uses local soft top-3 matching and applies CCR before taking the maximum over depths within each support and the minimum over supports. The fused map is `forward + 0.5 × backward_residual`.
+
+Image scores average the top 2% of the raw map (28 patches). Pixel scores use bilinear resizing and Gaussian smoothing with σ=4. The four reported metrics are I-AUROC, I-AP, P-AUROC and exact P-AUPRO@0.30. Pixel evaluation includes normal test images and records the number of anomalous queries with empty masks. Metrics are computed independently for each category and seed. The summary first macro-averages categories for each seed and then reports the mean and sample standard deviation across seeds.
+
+The output contains `by_category_seed.csv`, `by_seed.csv`, `summary.csv` and `support_manifest.csv`. Use a separate output directory per dataset. The historical attention and transport ablations remain available in the source tree. The full-FPR historical PRO helper is available as `compute_aupro_legacy` in `binc.metrics.pro`.
+
+## 🏷️License
+
+This project is released under the [**Apache 2.0**](https://www.apache.org/licenses/) license.
