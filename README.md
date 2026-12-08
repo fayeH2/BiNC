@@ -7,7 +7,7 @@ We propose **BiNC**, a training-free and vision-only framework for few-shot indu
 
 ## 📢 News
 
-- 2026-12-08: The source code is available.
+- **2026-12-08**: The source code is available.
 
 
 ## 🔑 Method
@@ -46,14 +46,6 @@ For a single 1-shot run on selected categories:
 python train.py --dataset-root /path/to/MVTec --category cable transistor \
     --shots 1 --seed 12 --output-root results/mvtec_seed12
 ```
-
-The entry point uses frozen DINOv2 ViT-B/14-Reg, layers −9, −5 and −1, and direct 518 × 518 resizing. It evaluates 1, 2 and 4 shots with support seeds 12–16 by default. Each seed draws only normal training images and scores test queries independently.
-
-Forward coverage searches the complete support grid and adds the support compatibility penalty. It minimizes over support images at each encoder depth, then takes the maximum over depths. Backward coverage uses local soft top-3 matching and applies CCR before taking the maximum over depths within each support and the minimum over supports. The fused map is `forward + 0.5 × backward_residual`.
-
-Image scores average the top 2% of the raw map (28 patches). Pixel scores use bilinear resizing and Gaussian smoothing with σ=4. The four reported metrics are I-AUROC, I-AP, P-AUROC and exact P-AUPRO@0.30. Pixel evaluation includes normal test images and records the number of anomalous queries with empty masks. Metrics are computed independently for each category and seed. The summary first macro-averages categories for each seed and then reports the mean and sample standard deviation across seeds.
-
-The output contains `by_category_seed.csv`, `by_seed.csv`, `summary.csv` and `support_manifest.csv`. Use a separate output directory per dataset. The historical attention and transport ablations remain available in the source tree. The full-FPR historical PRO helper is available as `compute_aupro_legacy` in `binc.metrics.pro`.
 
 ## 🏷️License
 
